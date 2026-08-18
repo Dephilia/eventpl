@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{{ t('admin.heading', event=event.name) }}{% endblock %}
+{% block content %}
+<header class="admin-header panel workspace-header">
+  <div class="workspace-header-main">
+    <p class="eyebrow">{{ t('admin.workspace') }}</p><h1>{{ t('admin.heading', event=event.name) }}</h1>
+    <p>{{ t('admin.selected_status', event=event.name, status=t('status.' ~ event.status.value)) }}</p>
+  </div>
+  <form method="post" action="/admin/events/select"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><div class="workspace-selector"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label for="event-selector">{{ t('common.switch_event') }}
+    <select id="event-selector" name="event_id" onchange="this.form.submit()">{% for candidate in admin_events %}<option value="{{ candidate.id }}"{% if candidate.id == event.id %} selected{% endif %}>{{ candidate.name }} ({{ t('status.' ~ candidate.status.value) }})</option>{% endfor %}</select>
+  </label></div><noscript><button type="submit">{{ t('common.switch') }}</button></noscript></form>
+  <nav class="admin-links" aria-label="{{ t('admin.event_administration') }}"><a href="{{ public_url }}">{{ t('admin.public_url') }}</a><a href="{{ qr_url }}">{{ t('admin.qr_code') }}</a><a href="/admin/audit">{{ t('admin.audit_log') }}</a><a href="/admin/events/{{ event.id }}/settings">{{ t('admin.event_settings') }}</a><a href="/admin/create">{{ t('admin.create_event') }}</a></nav>
+  <div class="workspace-summary"><span class="status-card">{{ t('admin.approval_summary', approval=t('admin.approval_manual') if event.require_approval else t('admin.approval_automatic'), policy=t('policy.' ~ event.duplicate_policy.value), niconico=niconico_mode) }}</span></div>
+</header>
+<section class="panel emergency-panel sticky-emergency" aria-labelledby="emergency-heading"><div class="panel-heading"><div><p class="section-kicker">{{ t('admin.selected_only') }}</p><h2 id="emergency-heading">{{ t('admin.emergency_controls') }}</h2></div><span class="card-meta">{{ t('admin.selected_only') }}</span></div><div class="action-row">
+  <form method="post" action="/admin/events/{{ event.id }}/playback-devices"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label class="sr-only" for="device-name">{{ t('admin.player_device_name') }}</label><input id="device-name" name="name" maxlength="100" value="{{ t('admin.tv_player') }}"><button type="submit">{{ t('admin.create_player') }}</button></form>
+  <form method="post" action="/admin/events/{{ event.id }}/playback/stop" data-confirm="{{ t('admin.emergency_stop', event=event.name) }}?"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="danger" type="submit">{{ t('admin.emergency_stop', event=event.name) }}</button></form>
+  <form id="clear-playback-errors" method="post" action="/admin/events/{{ event.id }}/playback-errors/clear"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="secondary" type="submit">{{ t('admin.clear_errors') }}</button></form>
+</div><p id="dashboard-update-status" class="status-banner" data-state="ok" role="status" aria-live="polite">{{ t('admin.live_updates') }}</p><a href="/admin/playback-status">{{ t('admin.playback_status_json') }}</a></section>
+<div id="dashboard-state" class="dashboard-state">{% include "admin/_dashboard_state.html" %}</div>
+<form method="post" action="/admin/logout" class="action-row"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="secondary" type="submit">{{ t('common.log_out') }}</button></form>
+<script>
+(() => {
+  const state = document.getElementById('dashboard-state'), notice = document.getElementById('dashboard-update-status'); let refreshInProgress = false, mutationInProgress = false;
+  const messages = {{ messages_json | safe }}; const m = (key) => messages[key] || key;
+  const setNotice = (message, error = false) => { notice.textContent = message; notice.dataset.state = error ? 'error' : 'ok'; };
+  const activeField = () => { const element = document.activeElement; if (!element || !state.contains(element) || !element.name) return null; return {name: element.name, value: element.value, selectionStart: element.selectionStart, selectionEnd: element.selectionEnd}; };
+  const restoreField = (saved) => { if (!saved) return; const field = state.querySelector(`[name="${CSS.escape(saved.name)}"]`); if (!field) return; field.value = saved.value; field.focus(); if (typeof saved.selectionStart === 'number' && field.setSelectionRange) field.setSelectionRange(saved.selectionStart, saved.selectionEnd); };
+  async function refresh() { if (refreshInProgress || mutationInProgress) return; refreshInProgress = true; const saved = activeField(); try { const response = await fetch('/admin/state', {headers: {Accept: 'text/html'}, credentials: 'same-origin'}); if (!response.ok) throw new Error(`${m('admin.update_failed')} (${response.status})`); state.innerHTML = await response.text(); restoreField(saved); setNotice(m('admin.updated_now')); } catch (error) { setNotice(error.message || m('admin.update_failed'), true); } finally { refreshInProgress = false; } }
+  async function submitMutation(form, event) { event.preventDefault(); if (mutationInProgress) return; mutationInProgress = true; setNotice(m('admin.saving')); try { const response = await fetch(form.action, {method: 'POST', body: new FormData(form), headers: {Accept: 'application/json'}, credentials: 'same-origin'}); if (!response.ok) throw new Error((await response.text()) || m('admin.save_failed')); mutationInProgress = false; await refresh(); } catch (error) { mutationInProgress = false; setNotice(error.message || m('admin.save_failed'), true); HTMLFormElement.prototype.submit.call(form); } finally { mutationInProgress = false; } }
+  document.addEventListener('submit', (event) => { const form = event.target.closest('form'); if (form && form.dataset.confirm && !window.confirm(form.dataset.confirm)) event.preventDefault(); });
+  state.addEventListener('submit', async (event) => { const form = event.target.closest('form'); if (form && (form.action.includes('/admin/submissions/') || form.action.includes('/admin/queue/'))) await submitMutation(form, event); });
+  document.getElementById('clear-playback-errors').addEventListener('submit', async (event) => { await submitMutation(event.currentTarget, event); }); setInterval(refresh, 3000);
+})();
+</script>
+{% endblock %}

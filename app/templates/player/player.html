@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}{{ t('player.operator') }} — {{ event.name }}{% endblock %}
+{% block body_class %}player-body{% endblock %}
+{% block content %}
+<div class="player-shell">
+  <header class="player-header"><div><p class="eyebrow" data-i18n="player.operator">{{ t('player.operator') }}</p><h1 id="event-name">{{ event.name }}</h1><p data-i18n="player.start_help">{{ t('player.start_help') }}</p></div></header>
+  <div class="player-controls" aria-label="{{ t('player.controls') }}" data-i18n-attr="aria-label:player.controls"><button id="start" data-i18n="player.start" type="button" disabled>{{ t('player.start') }}</button><button id="retry" data-i18n="player.retry" class="secondary" type="button" hidden>{{ t('player.retry') }}</button><button id="skip" data-i18n="player.skip" type="button" hidden>{{ t('player.skip') }}</button><button id="open-youtube" data-i18n="player.open_youtube" class="secondary" type="button" hidden>{{ t('player.open_youtube') }}</button><button id="stop" data-i18n="player.stop" class="danger" type="button">{{ t('player.stop') }}</button></div>
+  <p id="item-title" class="player-title" hidden></p><p id="status" data-i18n="player.stopped" class="player-status" role="status" aria-live="polite" aria-atomic="true">{{ t('player.stopped') }}</p><p class="player-help" data-i18n="player.help">{{ t('player.help') }}</p><div class="player-stage" aria-label="{{ t('player.video_area') }}" data-i18n-attr="aria-label:player.video_area"><div id="player"></div></div>
+</div>
+<script type="application/json" id="player-config">{{ config_json | safe }}</script>
+<script>
+(() => {
+  const config = JSON.parse(document.getElementById('player-config').textContent), api = config.apiBase, catalogs = {{ all_messages_json | safe }};
+  let messages = catalogs[{{ locale | tojson }}];
+  const m = (key, values = {}) => (messages[key] || key).replace(/\{(\w+)\}/g, (_, name) => values[name] ?? '');
+  function applyLocale(locale) {
+    messages = catalogs[locale] || catalogs['en-US']; document.documentElement.lang = locale === 'zh-TW' ? 'zh-TW' : locale === 'ja-JP' ? 'ja-JP' : 'en';
+    document.querySelectorAll('[data-i18n]').forEach((element) => { element.textContent = m(element.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-attr]').forEach((element) => element.dataset.i18nAttr.split(';').forEach((entry) => { const [attribute, key] = entry.split(':'); element.setAttribute(attribute, m(key)); }));
+  }
+  const languageForm = document.querySelector('.language-switcher');
+  languageForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const response = await fetch(languageForm.action, {method: 'POST', body: new FormData(languageForm), credentials: 'same-origin'});
+    if (!response.ok) return;
+    const selected = new FormData(languageForm).get('locale');
+    applyLocale(selected);
+  });
+  let yt, currentId = null, currentUrl = null, started = false, commandAt = null, apiReady = false, failedCurrent = false, loadingNext = false;
+  const status = document.getElementById('status'), title = document.getElementById('item-title'), retry = document.getElementById('retry'), skip = document.getElementById('skip'), open = document.getElementById('open-youtube');
+  const call = (path, options = {}) => fetch(api + path, {headers: {'Content-Type': 'application/json'}, ...options}).then(r => r.json().then(data => { if (!r.ok) throw new Error(data.error || m('player.request_failed')); return data; }));
+  function setStatus(text, state = '') { status.textContent = text; status.dataset.state = state; }
+  function clearActions() { retry.hidden = true; skip.hidden = true; open.hidden = true; }
+  function failure(code) {
+    if (!currentId || failedCurrent) return; const failedId = currentId, numericCode = Number(code), unavailable = [100, 101, 150].includes(numericCode);
+    const reason = unavailable ? 'embed_unavailable' : 'provider_error', message = unavailable ? m('player.embed_unavailable') : m('player.provider_error');
+    call('/failure', {method: 'POST', body: JSON.stringify({item_id: failedId, provider_error_code: String(code), normalized_reason: reason, reason: message})}).then(() => { failedCurrent = true; retry.hidden = false; skip.hidden = false; open.hidden = !currentUrl; setStatus(m('player.unavailable_code', {message, code}), 'error'); }).catch(() => setStatus(m('player.record_failure'), 'error'));
+  }
+  function loadNext() {
+    if (loadingNext) return Promise.resolve(); loadingNext = true; clearActions();
+    return call('/next', {method: 'POST'}).then(data => { if (!data.item) { currentId = null; currentUrl = null; failedCurrent = false; title.hidden = true; setStatus(m('player.queue_empty')); return; } currentId = data.item.id; currentUrl = data.item.canonical_url; failedCurrent = false; title.textContent = data.item.display_title || data.item.canonical_url || data.item.video_id; title.hidden = false; yt.loadVideoById(data.item.video_id); setStatus(m('player.loading_next', {title: title.textContent})); }).finally(() => { loadingNext = false; });
+  }
+  window.onYouTubeIframeAPIReady = () => { yt = new YT.Player('player', {height: '360', width: '640', playerVars: {origin: window.location.origin, playsinline: 1}, events: {onReady: () => { apiReady = true; document.getElementById('start').disabled = false; setStatus(m('player.ready'), 'ok'); }, onStateChange: event => { if (event.data === YT.PlayerState.PLAYING) { setStatus(m('player.playing', {title: title.textContent}), 'ok'); call('/heartbeat', {method: 'POST', body: JSON.stringify({item_id: currentId, status: 'playing'})}).catch(() => {}); } else if (event.data === YT.PlayerState.PAUSED) setStatus(m('player.paused')); else if (event.data === YT.PlayerState.ENDED && currentId) { const completedId = currentId; currentId = null; call('/complete', {method: 'POST', body: JSON.stringify({item_id: completedId})}).then(loadNext).catch(e => setStatus(e.message, 'error')); } }, onError: event => failure(event.data)}}); };
+  document.getElementById('start').onclick = () => { if (!apiReady) { setStatus(m('player.loading'), 'error'); return; } started = true; document.getElementById('start').disabled = true; loadNext().catch(e => setStatus(e.message, 'error')); };
+  retry.onclick = () => { if (!currentId) return; retry.hidden = true; call('/retry', {method: 'POST', body: JSON.stringify({item_id: currentId})}).then(() => loadNext()).catch(e => setStatus(e.message, 'error')); };
+  skip.onclick = () => { if (!currentId) return; call('/skip', {method: 'POST', body: JSON.stringify({item_id: currentId, reason: failedCurrent ? 'operator skip after provider failure' : 'operator skip'})}).then(() => { currentId = null; return loadNext(); }).catch(e => setStatus(e.message, 'error')); };
+  open.onclick = () => { if (currentUrl) window.open(currentUrl, '_blank', 'noopener'); };
+  document.getElementById('stop').onclick = () => { started = false; const itemId = currentId; currentId = null; if (yt) yt.stopVideo(); const release = itemId && !failedCurrent ? call('/stop', {method: 'POST', body: JSON.stringify({item_id: itemId})}) : Promise.resolve(); release.catch(() => {}).then(() => { clearActions(); document.getElementById('start').disabled = !apiReady; setStatus(m('player.stopped_resume')); }); };
+  setInterval(() => { call('/status').then(data => { if (data.command_at && data.command_at !== commandAt) { commandAt = data.command_at; if (data.command === 'stop' || data.command === 'blank') { if (yt) yt.stopVideo(); currentId = null; started = false; document.getElementById('start').disabled = false; setStatus(m('player.admin_stopped'), 'error'); } } const queueNeedsClaim = started && data.queue_length > 0 && !currentId; const leaseWasLost = started && currentId && data.current_queue_item_id !== currentId; if (!failedCurrent && !loadingNext && (queueNeedsClaim || leaseWasLost)) { setStatus(m('player.recovering')); loadNext().catch(e => setStatus(e.message, 'error')); } }).catch(() => {}); }, 2000);
+  setInterval(() => { if (started && currentId && yt && yt.getPlayerState() === YT.PlayerState.PLAYING) call('/heartbeat', {method: 'POST', body: JSON.stringify({item_id: currentId, status: 'playing'})}).catch(() => {}); }, 10000);
+})();
+</script>
+<script src="https://www.youtube.com/iframe_api"></script>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ t('public.request_sent') }} — Eventpl{% endblock %}
+{% block content %}
+<section class="success-card" role="status" aria-live="polite">
+  <p class="card-meta">{{ t('public.request_label') }}</p>
+  <h1>{{ t('public.request_sent') }}</h1>
+  <p>{% if event.require_approval %}{{ t('public.pending_message') }}{% else %}{{ t('public.approved_message') }}{% endif %}</p>
+  <a class="button" href="{{ url_for('public_event', token=event.public_token) }}">{{ t('public.submit_another') }}</a>
+</section>
+{% endblock %}

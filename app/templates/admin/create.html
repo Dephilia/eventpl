@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ t('admin.create_heading') }} — Eventpl{% endblock %}
+{% block content %}
+<section class="form-card auth-card">
+  <p class="eyebrow">{{ t('common.eventpl_admin') }}</p><h1>{{ t('admin.create_heading') }}</h1>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="event-name">{{ t('admin.event_name') }}<input id="event-name" name="name" maxlength="200" value="{{ name|default('') }}" required></label>
+    <label for="event-topic">{{ t('admin.topic') }}<textarea id="event-topic" name="topic" maxlength="1000">{{ topic|default('') }}</textarea></label>
+    <label for="event-date">{{ t('admin.date') }}<input id="event-date" name="event_date" maxlength="40" value="{{ event_date|default('') }}"></label>
+    <div class="form-grid two-column">
+      <label for="max-video-duration">{{ t('admin.max_duration') }}<input id="max-video-duration" type="number" name="max_video_duration" min="1" max="86400" value="{{ max_video_duration|default(900) }}" required></label>
+      <label for="max-queue-length">{{ t('admin.max_queue') }}<input id="max-queue-length" type="number" name="max_queue_length" min="1" max="10000" value="{{ max_queue_length|default(100) }}" required></label>
+    </div>
+    <fieldset><legend>{{ t('admin.duplicate_policy_label') }}</legend>
+      {% for policy in duplicate_policies|default([]) %}<label><input type="radio" name="duplicate_policy" value="{{ policy.value }}" aria-label="{{ policy.value }}"{% if (duplicate_policy|default('event_history')) == policy.value %} checked{% endif %}> {{ t('policy.' ~ policy.value) }}</label>{% endfor %}
+    </fieldset>
+    <label><input type="checkbox" name="require_approval"{% if require_approval|default(true) %} checked{% endif %}> {{ t('admin.require_manual') }}</label>
+    <div><button type="submit">{{ t('admin.create') }}</button></div>
+  </form>
+</section>
+{% endblock %}

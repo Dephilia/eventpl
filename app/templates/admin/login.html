@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ t('admin.login') }} — Eventpl{% endblock %}
+{% block content %}
+<section class="form-card auth-card">
+  <p class="eyebrow">{{ t('common.eventpl_admin') }}</p>
+  <h1>{{ t('admin.login') }}</h1>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="username">{{ t('admin.username') }}<input id="username" name="username" autocomplete="username" required></label>
+    <label for="password">{{ t('admin.password') }}<input id="password" type="password" name="password" autocomplete="current-password" required></label>
+    <div><button type="submit">{{ t('admin.log_in') }}</button></div>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}{{ t('admin.audit_heading', event=event.name, status=event.status.value) }}{% endblock %}
+{% block content %}
+<section class="panel">
+  <p class="card-meta">{{ t('common.selected_event', event=event.name) }}</p>
+  <h1>{{ t('admin.audit_heading', event=event.name, status=event.status.value) }}</h1>
+  <form method="post" action="/admin/events/select" class="toolbar"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="event-selector">{{ t('common.switch_event') }}
+      <select id="event-selector" name="event_id" onchange="this.form.submit()">{% for candidate in admin_events %}<option value="{{ candidate.id }}"{% if candidate.id == event.id %} selected{% endif %}>{{ candidate.name }} ({{ t('status.' ~ candidate.status.value) }})</option>{% endfor %}</select>
+    </label><noscript><button type="submit">{{ t('common.switch') }}</button></noscript>
+  </form>
+  <p><a href="/admin">{{ t('common.dashboard') }}</a></p>
+  <div class="stack">{% for audit in events %}<article class="status-card"><p><strong>{{ audit.action }}</strong> #{{ audit.target_id }} ({{ audit.actor_id }})</p>{% if audit.payload_json != '{}' %}<p class="card-meta">{{ audit.payload_json }}</p>{% endif %}</article>{% else %}<p>{{ t('admin.no_audit') }}</p>{% endfor %}</div>
+</section>
+{% endblock %}

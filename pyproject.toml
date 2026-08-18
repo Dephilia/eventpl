@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "eventpl"
+version = "0.1.0"
+description = "A small moderated event video request application"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn[standard]>=0.29",
+  "sqlalchemy>=2.0",
+  "pydantic-settings>=2.2",
+  "jinja2>=3.1",
+  "python-multipart>=0.0.9",
+  "itsdangerous>=2.1",
+  "qrcode[pil]>=7.4",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8.0", "httpx>=0.27", "ruff>=0.4"]
+browser = ["pytest>=8.0", "httpx>=0.27", "ruff>=0.4", "pytest-playwright>=0.7"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+  "phase0: Phase 0 playback feasibility gate (currently skipped)",
+  "phase1: Phase 1 event, submission, and moderation browser gate",
+  "phase2: Phase 2 approved queue browser gate",
+  "phase3: Phase 3 player UI and event-bound playback browser gate",
+  "phase4: Phase 4 live admin updates and player recovery browser gate",
+  "phase5: Phase 5 duplicate policies and approval-mode browser gate",
+  "phase6: Phase 6 media metadata and playback compatibility browser gate",
+  "phase7: Phase 7 official YouTube search and Niconico safety boundary browser gate",
+  "phase8: Phase 8 responsive interface and accessibility-oriented browser gate",
+  "phase9: Phase 9 language switching and localization browser gate",
+  "phase10: Phase 10 visual frontend redesign browser gate",
+]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+ignore = ["B008", "RUF012"]
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.setuptools.package-data]
+app = ["templates/**/*.html", "static/**/*"]

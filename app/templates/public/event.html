@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}{{ event.name }} — Eventpl{% endblock %}
+{% block content %}
+<header class="event-hero">
+  <p class="eyebrow">{{ t('public.event_request_page') }}</p>
+  <h1>{{ event.name }}</h1>
+  {% if event.topic %}<p>{{ event.topic }}</p>{% endif %}
+  <div class="event-hero-meta" aria-label="{{ t('public.event_request_page') }}">
+    <span>{{ t('public.request_label') }}</span>
+    <span>{{ t('public.url_help') }}</span>
+  </div>
+</header>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<div class="public-layout">
+  <section class="form-card" aria-labelledby="search-heading">
+    <p class="public-flow-label"><span aria-hidden="true">1</span>{{ t('public.find_video') }}</p>
+    <h2 id="search-heading">{{ t('public.find_video') }}</h2>
+    <p>{{ t('public.search_description') }}</p>
+    <form id="youtube-search-form" class="form-grid" data-search-url="{{ url_for('public_event', token=event.public_token) }}/search">
+      <label for="youtube-search-query">{{ t('public.search_query') }}
+        <input id="youtube-search-query" name="q" maxlength="100" autocomplete="off">
+      </label>
+      <div><button type="submit">{{ t('public.search') }}</button></div>
+    </form>
+    <p id="youtube-search-status" class="notice" role="status" aria-live="polite" aria-atomic="true"></p>
+    <div id="youtube-search-results" class="search-results" aria-live="polite"></div>
+  </section>
+  <section class="form-card public-form-card" aria-labelledby="submission-heading">
+    <p class="public-flow-label"><span aria-hidden="true">2</span>{{ t('public.submit_request') }}</p>
+    <h2 id="submission-heading">{{ t('public.submit_request') }}</h2>
+    {% if niconico_mode == 'preview_only' %}<p class="notice" data-state="warning">{{ t('public.niconico_preview') }}</p>
+    {% else %}<p class="notice" data-state="warning">{{ t('public.niconico_unavailable') }}</p>{% endif %}
+    <form method="post" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label for="youtube-url">{{ t('public.youtube_url') }}
+        <input id="youtube-url" name="url" type="url" inputmode="url" maxlength="2048" autocomplete="url" required aria-describedby="url-help" value="{{ url|default('') }}">
+      </label>
+      <p id="url-help" class="card-meta">{{ t('public.url_help') }}</p>
+      <label for="requester-name">{{ t('public.name_optional') }}
+        <input id="requester-name" name="requester_name" maxlength="80" autocomplete="name" value="{{ requester_name|default('') }}">
+      </label>
+      <label for="requester-message">{{ t('public.message_optional') }}
+        <textarea id="requester-message" name="requester_message" maxlength="500">{{ requester_message|default('') }}</textarea>
+      </label>
+      <div><button type="submit">{{ t('public.submit_request') }}</button></div>
+    </form>
+  </section>
+</div>
+<script>
+(() => {
+  const form = document.getElementById('youtube-search-form');
+  const status = document.getElementById('youtube-search-status');
+  const results = document.getElementById('youtube-search-results');
+  const urlField = document.getElementById('youtube-url');
+  const messages = {{ messages_json | safe }};
+  const m = (key, values = {}) => (messages[key] || key).replace(/\{(\w+)\}/g, (_, name) => values[name] ?? '');
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault(); results.replaceChildren(); status.dataset.state = 'ok'; status.textContent = m('public.searching');
+    const query = document.getElementById('youtube-search-query').value.trim();
+    try {
+      const response = await fetch(form.dataset.searchUrl + '?q=' + encodeURIComponent(query), {credentials: 'same-origin'});
+      const data = await response.json(); if (!response.ok) throw new Error(data.error || m('public.search_failed'));
+      if (!data.results.length) { status.textContent = m('public.no_videos'); return; }
+      status.textContent = m('public.select_result');
+      data.results.forEach((result) => {
+        const article = document.createElement('article'); article.className = 'search-result';
+        const heading = document.createElement('h3'); heading.textContent = result.title;
+        const channel = document.createElement('p'); channel.className = 'card-meta'; channel.textContent = result.channel_name || '';
+        const choose = document.createElement('button'); choose.type = 'button'; choose.className = 'secondary'; choose.textContent = m('public.use_video');
+        choose.addEventListener('click', () => { urlField.value = result.canonical_url; urlField.focus(); status.textContent = m('public.url_selected'); });
+        article.append(heading, channel, choose); results.append(article);
+      });
+    } catch (error) { status.dataset.state = 'error'; status.textContent = error.message || m('public.search_unavailable'); }
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="{{ html_lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172033">
+  <title>{% block title %}Eventpl{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <a class="skip-link" href="#main-content">{{ t('common.skip_to_main') }}</a>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="brand" href="/">Eventpl</a>
+      <form class="language-switcher" method="post" action="/language">
+        <label for="language-select">{{ t('common.language') }}</label>
+        <select id="language-select" name="locale" aria-label="{{ t('common.current_language') }}" onchange="window.eventplSaveFormState(); this.form.requestSubmit()">
+          {% for candidate in locales %}<option value="{{ candidate }}"{% if candidate == locale %} selected{% endif %}>{{ {'en-US': 'English (United States)', 'zh-TW': '繁體中文（台灣）', 'ja-JP': '日本語'}[candidate] }}</option>{% endfor %}
+        </select>
+        <input type="hidden" name="next_path" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
+        <noscript><button type="submit">{{ t('common.switch') }}</button></noscript>
+      </form>
+      {% block header_actions %}{% endblock %}
+    </div>
+  </header>
+  <main id="main-content" class="page-shell">{% block content %}{% endblock %}</main>
+<script>
+(() => {
+  const key = 'eventpl-form-state:' + window.location.pathname;
+  const saveFormState = () => {
+    const state = {};
+    document.querySelectorAll('form:not(.language-switcher) input, form:not(.language-switcher) textarea, form:not(.language-switcher) select').forEach((field) => {
+      if (field.name && field.type !== 'hidden') {
+        const fieldKey = (field.form?.action || '') + '|' + field.name;
+        state[fieldKey] = field.type === 'checkbox' || field.type === 'radio' ? field.checked : field.value;
+      }
+    });
+    sessionStorage.setItem(key, JSON.stringify(state));
+  };
+  window.eventplSaveFormState = saveFormState;
+  document.addEventListener('input', saveFormState);
+  const languageForm = document.querySelector('.language-switcher');
+  if (languageForm) languageForm.addEventListener('submit', saveFormState);
+  const restoreFormState = () => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(key) || 'null');
+      if (!saved) return;
+      document.querySelectorAll('form:not(.language-switcher) input, form:not(.language-switcher) textarea, form:not(.language-switcher) select').forEach((field) => {
+        const fieldKey = (field.form?.action || '') + '|' + field.name;
+        if (!(fieldKey in saved)) return;
+        if (field.type === 'checkbox' || field.type === 'radio') field.checked = saved[fieldKey]; else field.value = saved[fieldKey];
+      });
+      sessionStorage.removeItem(key);
+    } catch (_) { /* storage may be unavailable; normal navigation remains safe */ }
+  };
+  restoreFormState();
+  window.setTimeout(restoreFormState, 0);
+})();
+</script>
+</body>
+</html>

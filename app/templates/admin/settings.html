@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ t('admin.settings_heading', event=event.name) }}{% endblock %}
+{% block content %}
+<section class="form-card">
+  <p class="card-meta">{{ t('common.selected_event', event=event.name) }}</p><h1>{{ t('admin.settings_heading', event=event.name) }}</h1>
+  <p><a href="/admin">{{ t('common.dashboard') }}</a></p>
+  <form method="post" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <fieldset><legend>{{ t('admin.duplicate_policy_label') }}</legend>
+      {% for policy in duplicate_policies %}<label><input type="radio" name="duplicate_policy" value="{{ policy.value }}"{% if event.duplicate_policy.value == policy.value %} checked{% endif %}> {{ t('policy.' ~ policy.value) }}</label>{% endfor %}
+    </fieldset>
+    <label><input type="checkbox" name="require_approval"{% if event.require_approval %} checked{% endif %}> {{ t('admin.require_manual') }}</label>
+    <div><button type="submit">{{ t('admin.save_settings') }}</button></div>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{{ t('admin.device_created_heading', event=event.name) }}{% endblock %}
+{% block content %}
+<section class="success-card">
+  <p class="card-meta">{{ t('common.selected_event', event=event.name) }} ({{ t('status.' ~ event.status.value) }})</p>
+  <h1>{{ t('admin.device_created_heading', event=event.name) }}</h1>
+  <form method="post" action="/admin/events/select" class="toolbar"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="event-selector">{{ t('common.switch_event') }}<select id="event-selector" name="event_id" onchange="this.form.submit()">{% for candidate in admin_events %}<option value="{{ candidate.id }}"{% if candidate.id == event.id %} selected{% endif %}>{{ candidate.name }} ({{ t('status.' ~ candidate.status.value) }})</option>{% endfor %}</select></label><noscript><button type="submit">{{ t('common.switch') }}</button></noscript>
+  </form>
+  <p>{{ device.name }} — {{ event.name }}</p><p>{{ t('admin.url_once') }}</p><p><code>{{ player_url }}</code></p><p><a class="button" href="/admin">{{ t('common.return_dashboard') }}</a></p>
+</section>
+{% endblock %}
